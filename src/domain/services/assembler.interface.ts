@@ -62,27 +62,11 @@ export interface AssemblerConfig {
 }
 
 /**
- * Source preparation options
- */
-export interface SourcePreparationOptions {
-  source: string
-  outputFormat: OutputFormat
-  /** Entry point address (default: &4000) */
-  entryPoint?: number
-}
-
-/**
  * Assembler service interface
  */
 export interface IAssembler {
   /** Get assembler configuration */
   readonly config: AssemblerConfig
-
-  /**
-   * Prepare source code for compilation
-   * Each assembler may need specific directives (BUILDSNA, SAVE, etc.)
-   */
-  prepareSource(options: SourcePreparationOptions): string
 
   /**
    * Get command line arguments for compilation

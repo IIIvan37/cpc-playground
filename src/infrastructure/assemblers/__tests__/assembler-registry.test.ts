@@ -62,7 +62,6 @@ describe('AssemblerRegistry', () => {
           },
           supportsCpcPlus: false
         },
-        prepareSource: () => '',
         getCompileArgs: () => [],
         getOutputFilePath: () => '/output.bin',
         getAlternateOutputPaths: () => []
