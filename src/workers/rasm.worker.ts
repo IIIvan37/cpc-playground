@@ -1,6 +1,12 @@
 // RASM Web Worker - Isolated from main thread to avoid Module conflicts
 /// <reference lib="webworker" />
 
+import {
+  type ProjectFile,
+  prepareAdditionalFiles,
+  prepareRasmSource
+} from './rasm-source'
+
 const worker = globalThis.self as DedicatedWorkerGlobalScope
 
 // In workers, we can't use import.meta.env, so check location
@@ -97,40 +103,6 @@ async function createFreshRasmModule(): Promise<RasmModule> {
   return module
 }
 
-function prepareDskSource(source: string): string {
-  // [&$#]? matches optional prefix, [\\da-f]+ matches hex digits (case insensitive via /i flag)
-  const orgPattern = /org\s+[&$#]?([\da-f]+)/i
-  const orgMatch = orgPattern.exec(source)
-  const orgAddress = orgMatch ? `#${orgMatch[1]}` : '#4000'
-
-  return `
-__cpc_playground_start equ ${orgAddress}
-${source}
-__cpc_playground_end:
-SAVE 'PROGRAM.BIN',__cpc_playground_start,__cpc_playground_end-__cpc_playground_start,DSK,'/output.dsk'
-`
-}
-
-function prepareSnaSource(source: string): string {
-  const hasBuildsna = /^\s*BUILDSNA\b/im.test(source)
-  const hasBankset = /^\s*BANKSET\b/im.test(source)
-
-  let result = source
-  if (!hasBankset) {
-    result = `BANKSET 0\n${result}`
-  }
-  if (!hasBuildsna) {
-    result = `BUILDSNA\n${result}`
-  }
-  return result
-}
-
-interface ProjectFile {
-  name: string
-  content: string
-  projectName?: string // Optional project name for namespacing
-}
-
 interface CompileResult {
   success: boolean
   binary?: Uint8Array
@@ -177,12 +149,9 @@ function writeAdditionalFiles(
   }
 
   // Now write all files
-  for (const file of additionalFiles) {
-    const filePath = file.projectName
-      ? `/${file.projectName}/${file.name}`
-      : `/${file.name}`
-    FS.writeFile(filePath, file.content)
-    console.log('[RASM Worker] Wrote additional file:', filePath)
+  for (const { path, content } of prepareAdditionalFiles(additionalFiles)) {
+    FS.writeFile(path, content)
+    console.log('[RASM Worker] Wrote additional file:', path)
   }
 }
 
@@ -283,12 +252,7 @@ async function compile(
 
     writeAdditionalFiles(FS, additionalFiles)
 
-    const finalSource =
-      outputFormat === 'sna'
-        ? prepareSnaSource(source)
-        : prepareDskSource(source)
-
-    FS.writeFile('/input.asm', finalSource)
+    FS.writeFile('/input.asm', prepareRasmSource(source, outputFormat))
 
     const args = ['/input.asm', '-o', '/output']
     console.log('[RASM Worker] Running RASM with args:', args)
