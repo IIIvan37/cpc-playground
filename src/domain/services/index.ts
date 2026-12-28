@@ -5,8 +5,7 @@ export type {
   AssemblerType,
   CompileResult,
   IAssembler,
-  OutputFormat,
-  SourcePreparationOptions
+  OutputFormat
 } from './assembler.interface'
 export type {
   AssemblerAdapterFactory,

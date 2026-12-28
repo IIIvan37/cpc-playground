@@ -10,9 +10,9 @@ import type {
 } from '@/domain/services/assembler-error-parser.interface'
 
 /**
- * RASM adds offset lines for directives we prepend:
- * - SNA: BUILDSNA + BANKSET = 2 lines
- * - DSK: blank line + __cpc_playground_start equ = 2 lines (source starts at line 3)
+ * The worker prepends 2 lines to the source (see `prepareRasmSource`):
+ * - SNA: BUILDSNA + BANKSET
+ * - DSK: blank line + __cpc_playground_start equ
  */
 const DEFAULT_LINE_OFFSET = 2
 
