@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeLegacySyntax, prepareRasmSource } from '../rasm-source'
+import {
+  normalizeLegacySyntax,
+  prepareAdditionalFiles,
+  prepareRasmSource
+} from '../rasm-source'
 
 describe('normalizeLegacySyntax', () => {
   it.each([
@@ -23,6 +27,8 @@ describe('normalizeLegacySyntax', () => {
     '  cp ( IX + 1 )',
     '  add (SEP)+1',
     '  ld a,(SEP)',
+    '  add a,({reg})',
+    '  cp ({reg})',
     '  ; add (SEP)',
     '  db "x: add (SEP)"'
   ])('keeps an operand that RASM already accepts: %s', (source) => {
@@ -34,6 +40,13 @@ describe('normalizeLegacySyntax', () => {
     ['  REPT 4 : nop : ENDR', '  repeat 4 : nop : rend']
   ])('renames rept blocks: %j', (legacy, expected) => {
     expect(normalizeLegacySyntax(legacy)).toBe(expected)
+  })
+
+  it.each([
+    '  macro rept n\n  nop\n  mend\n  rept 4',
+    'rept = 5\nendr: ret'
+  ])('keeps a rept name that the source defines: %j', (source) => {
+    expect(normalizeLegacySyntax(source)).toBe(source)
   })
 
   it('keeps a label named endr when no rept block needs it', () => {
@@ -61,20 +74,24 @@ describe('prepareRasmSource', () => {
       '  org #4000\n  nop',
       'start: ORG #4000',
       'start org #4000',
-      '  nop : run $'
+      '  nop : run $',
+      '@start org #4000',
+      'line_{idx} org #4000',
+      '  db ";" : org #4000',
+      '  nolist : bankset 1',
+      '  nolist : buildsna'
     ])('keeps the addresses that the source sets: %j', (source) => {
       expect(prepareRasmSource(source, 'sna')).toBe(
         `BUILDSNA\nBANKSET 0\n${source}`
       )
     })
 
-    it('adds only the missing directive when the source has its own header', () => {
-      expect(prepareRasmSource('  BUILDSNA\n  nop', 'sna')).toBe(
-        'BANKSET 0\n  BUILDSNA\n  nop'
-      )
-      expect(prepareRasmSource('  BANKSET 0\n  nop', 'sna')).toBe(
-        'BUILDSNA\n  BANKSET 0\n  nop'
-      )
+    it.each([
+      ['  BUILDSNA\n  nop', '\nBANKSET 0\n  BUILDSNA\n  nop'],
+      ['  BANKSET 0\n  nop', 'BUILDSNA\n\n  BANKSET 0\n  nop'],
+      ['BUILDSNA\nBANKSET 0\n nop', '\n\nBUILDSNA\nBANKSET 0\n nop']
+    ])('replaces a directive that the source has by a blank line: %j', (source, expected) => {
+      expect(prepareRasmSource(source, 'sna')).toBe(expected)
     })
 
     it('normalizes the legacy syntax', () => {
@@ -94,5 +111,19 @@ __cpc_playground_end:
 SAVE 'PROGRAM.BIN',__cpc_playground_start,__cpc_playground_end-__cpc_playground_start,DSK,'/output.dsk'
 `)
     })
+  })
+})
+
+describe('prepareAdditionalFiles', () => {
+  it('normalizes each file and places it under its project', () => {
+    expect(
+      prepareAdditionalFiles([
+        { name: 'local.asm', content: 'X: equ 1' },
+        { name: 'lib.asm', content: 'Y: equ 2', projectName: 'player' }
+      ])
+    ).toEqual([
+      { path: '/local.asm', content: 'X  equ 1' },
+      { path: '/player/lib.asm', content: 'Y  equ 2' }
+    ])
   })
 })

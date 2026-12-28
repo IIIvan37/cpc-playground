@@ -1,5 +1,6 @@
 import type { Mock } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { type ProjectFile, prepareAdditionalFiles } from '../rasm-source'
 
 // Mock FS interface matching the worker's RasmModule['FS']
 interface MockFS {
@@ -11,12 +12,6 @@ interface MockFS {
   readdir: Mock<(path: string) => string[]>
   mkdir: Mock<(path: string) => void>
   stat: Mock<(path: string) => { mode: number }>
-}
-
-interface ProjectFile {
-  name: string
-  content: string
-  projectName?: string
 }
 
 // Extract the logic we want to test (mirrors the worker implementation)
@@ -48,11 +43,8 @@ function writeAdditionalFiles(
   }
 
   // Now write all files
-  for (const file of additionalFiles) {
-    const filePath = file.projectName
-      ? `/${file.projectName}/${file.name}`
-      : `/${file.name}`
-    FS.writeFile(filePath, file.content)
+  for (const { path, content } of prepareAdditionalFiles(additionalFiles)) {
+    FS.writeFile(path, content)
   }
 }
 

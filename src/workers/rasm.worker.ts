@@ -1,7 +1,11 @@
 // RASM Web Worker - Isolated from main thread to avoid Module conflicts
 /// <reference lib="webworker" />
 
-import { normalizeLegacySyntax, prepareRasmSource } from './rasm-source'
+import {
+  type ProjectFile,
+  prepareAdditionalFiles,
+  prepareRasmSource
+} from './rasm-source'
 
 const worker = globalThis.self as DedicatedWorkerGlobalScope
 
@@ -99,12 +103,6 @@ async function createFreshRasmModule(): Promise<RasmModule> {
   return module
 }
 
-interface ProjectFile {
-  name: string
-  content: string
-  projectName?: string // Optional project name for namespacing
-}
-
 interface CompileResult {
   success: boolean
   binary?: Uint8Array
@@ -151,12 +149,9 @@ function writeAdditionalFiles(
   }
 
   // Now write all files
-  for (const file of additionalFiles) {
-    const filePath = file.projectName
-      ? `/${file.projectName}/${file.name}`
-      : `/${file.name}`
-    FS.writeFile(filePath, normalizeLegacySyntax(file.content))
-    console.log('[RASM Worker] Wrote additional file:', filePath)
+  for (const { path, content } of prepareAdditionalFiles(additionalFiles)) {
+    FS.writeFile(path, content)
+    console.log('[RASM Worker] Wrote additional file:', path)
   }
 }
 
